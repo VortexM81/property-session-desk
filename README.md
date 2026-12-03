@@ -1,18 +1,18 @@
 # A session desk for property managers
 
-Property teams need a basic session view. Who's logged in, what device, what to close. This Python example runs that flow with Infrai: one key covers the auth calls here, over plain REST. No SDK bloat. The models stay near app code so a media builder can reshape without adopting a big framework.
+The first useful screen for a property-management team is often a short inventory: who is signed in, which device is the manager using now, and what should be closed. This Python example shows that workflow with Infrai: one key covers the authentication calls used here, through a plain REST interface. The surrounding models keep maintenance requests, tenant documents, and inspection reminders close to the application code so a content or media builder can adapt the shape without adopting a large framework.
 
 ## The decision in one working path
 
-`src/session_inventory.py` asks for a user id and the current session id. It calls `auth.session.list_for_user`, marks that session current, and sends `auth.session.revoke` to every other one. The command prints a compact inventory with `current` or `revoked` labels. API key loads from `INFRAI_API_KEY`. No credential sits in the repo.
+`src/session_inventory.py` asks for a user id and the current session id. It calls `auth.session.list_for_user`, marks the matching session as current, and sends `auth.session.revoke` for every other session. The command prints a compact inventory with `current` or `revoked` labels. The API key comes from `INFRAI_API_KEY`; there is no credential in the repository.
 
-One real gotcha is the revoke boundary. Session id goes in both URL path and JSON body. The client decodes the `{ok, data, error, metadata}` envelope before reading HTTP status. It retries 429 with exponential backoff and surfaces the error to the command.
+The one real gotcha is the revoke boundary: the session id belongs in both the URL path and the JSON body. The client also decodes the `{ok, data, error, metadata}` envelope before interpreting the HTTP status, retries a 429 with exponential backoff, and surfaces the returned error to the command.
 
 ## Why this shape
 
-Build your own session table and you get control, but device sign-out becomes a second auth system. An Auth0-style service cuts that table work, yet the app still owns the property decision: keep the viewed session, close the rest. This example picks the small boundary. Remote service holds session state. Local function makes the business call and returns a typed result.
+An in-house session table gives a team direct control, but it also makes device sign-out a second system beside the rest of authentication. An Auth0-style service reduces that table work, while the application still owns the property-facing decision: preserve the session being viewed and close the rest. This example chooses the small boundary between those two options. The remote service handles session state; the local function makes the business decision and produces a typed result.
 
-The repo ships three plain dataclasses: `MaintenanceRequest` for a repair queue, `TenantDocument` for an expiring lease or cert, and `InspectionReminder` for a dated property task. They are local on purpose. This workflow only needs to model them before a team picks persistence.
+The same repository includes three plain dataclasses: `MaintenanceRequest` for a repair queue, `TenantDocument` for an expiring lease or certificate, and `InspectionReminder` for a dated property task. They are intentionally local records, because this workflow only needs to model them before a team chooses its persistence layer.
 
 ## Run the concrete workflow
 
@@ -23,23 +23,23 @@ export INFRAI_API_KEY="your-key"
 python3 src/session_inventory.py manager-7 office-session
 ```
 
-Input is `manager-7` plus `office-session`. Success returns a JSON list where `office-session` carries label `current` and every other active session carries label `revoked`.
+The input is `manager-7` plus `office-session`. A successful response is a JSON list in which `office-session` has label `current` and every other active session has label `revoked`.
 
 ## Verify the business choice
 
-The focused test sets three active sessions and chooses `office` as current. It expects `tablet` and `phone` revoked while `office` stays current:
+The focused test supplies three active sessions and chooses `office` as the current one. It expects `tablet` and `phone` to be revoked while `office` remains current:
 
 ```sh
 PYTHONPATH=src pytest -q tests/test_session_inventory.py
 ```
 
-Test targets the session decision, not the HTTP helper. That keeps it useful when the UI becomes a dashboard, a command palette, or an internal admin page.
+The test is deliberately about the session decision rather than the HTTP helper. That makes it useful when the eventual UI becomes a dashboard, a command palette, or a media team's internal admin page.
 
 ## Files and next decision
 
-`src/session_inventory.py` is the runnable entry point and thin HTTP client. `tests/test_session_inventory.py` guards the decision that matters. Next step is persistence for the three property records. It's left out because the session inventory evaluates fine without a storage API.
+`src/session_inventory.py` is both the runnable entry point and the thin HTTP client. `tests/test_session_inventory.py` protects the decision that matters. The next architectural choice is persistence for the three property records; it is outside this example because the session inventory can be evaluated without inventing a storage API.
 
-This repo is MIT-licensed. It uses Python stdlib HTTP and dataclasses, so the pattern copies into a service that already has a web framework.
+This repository is an MIT-licensed example. It uses ordinary Python standard-library HTTP and dataclasses, so the pattern can be copied into a service that already has its own web framework.
 
 ## Production notes: Property Session Desk
 
